@@ -21,7 +21,7 @@ pub struct ReconcileHooks {
     /// Beside [`Self::observation_log`] rather than inside it: the planner holds `&mut` on the log
     /// while it verifies, so the cache has to be reachable through a separate borrow.
     pub verified_reports: crate::evidence::VerifiedReports,
-    /// The last authoritative Draupnir decision set. It is repository-scoped because one
+    /// The last authoritative admission decision set. It is repository-scoped because one
     /// controller process reconciles one repository, and bounded to one referenced policy.
     pub(crate) admission_cache: crate::admission::AdmissionCache,
     /// Failed passes in a row WITHIN one leadership epoch. Reset by a successful publish, and by
@@ -944,7 +944,7 @@ pub async fn reconcile_once(
         }
     }
     let reconcile_now = chrono::Utc::now();
-    // Draupnir sees the complete active release set: every desired group/default plus every body
+    // The admission service sees the complete active release set: every desired group/default plus every body
     // retained by durable rollout state for machines that may still run it. The request itself is
     // the event notification. Decisions are cached for 30 seconds, while an unseen subject forces
     // an immediate refresh so a newly requested upgrade is never admitted from an older set.

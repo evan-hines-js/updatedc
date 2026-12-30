@@ -191,17 +191,17 @@ spec:
   stateMaxShards: 8
 ```
 
-## Optional: Draupnir release admission
+## Optional: release admission
 
 Admission behavior is Kubernetes configuration, not a Helm value or process flag. Create the
 request-auth Secret and one namespaced policy, then reference it from the repository.
 
 The two directions authenticate differently. The **request** carries an HMAC proving which caller
-is asking; the **response** is signed by Draupnir with its own key and verified against a pin, so
+is asking; the **response** is signed by the admission service with its own key and verified against a pin, so
 this control plane cannot mint a verdict of its own:
 
 ```sh
-kubectl -n updated-system create secret generic draupnir-webhook \
+kubectl -n updated-system create secret generic admission-webhook \
   --from-literal=key='<at-least-32-bytes-of-random-key-material>'   # request auth only
 ```
 
@@ -209,14 +209,14 @@ kubectl -n updated-system create secret generic draupnir-webhook \
 apiVersion: updated.dev/v1alpha1
 kind: UpdateAdmissionPolicy
 metadata:
-  name: draupnir
+  name: admission
   namespace: updated-system
 spec:
   webhook:
-    url: http://draupnir.updated-system.svc/admission
+    url: http://admission.updated-system.svc/admission
     secretRef:
-      name: draupnir-webhook
-    # Draupnir's admission public key: hex of an uncompressed P-256 point (65 bytes, 04-prefixed),
+      name: admission-webhook
+    # The admission service's public key: hex of an uncompressed P-256 point (65 bytes, 04-prefixed),
     # the same encoding UpdateAgent.spec.identity.publicKey uses. Every decision is verified
     # against it, so a decision this key did not sign is never acted on. Required; a malformed pin
     # holds movement rather than falling back to something weaker.
@@ -232,13 +232,13 @@ metadata:
   namespace: updated-system
 spec:
   admissionPolicyRef:
-    name: draupnir
+    name: admission
   # ...the repository's ordinary fields...
 ```
 
 Both actions are required and independent. Endpoint failure, `pending`, and malformed or incomplete
 responses always hold movement; they are not `noInformation`. The exact protocol, cache semantics,
-and failure behavior are in [draupnir-admission.md](draupnir-admission.md).
+and failure behavior are in [release-admission.md](release-admission.md).
 
 ## Secrets from a secret store (External Secrets Operator, and friends)
 
@@ -254,11 +254,11 @@ With ESO, materialize each Secret under the name the chart or the CRs already re
 ```yaml
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
-metadata: {name: draupnir-webhook, namespace: updated-system}
+metadata: {name: admission-webhook, namespace: updated-system}
 spec:
   secretStoreRef: {name: vault, kind: ClusterSecretStore}
   target:
-    name: draupnir-webhook          # the name UpdateAdmissionPolicy.spec.webhook.secretRef points at
+    name: admission-webhook          # the name UpdateAdmissionPolicy.spec.webhook.secretRef points at
   data:
     - secretKey: key                # the entry the control plane reads
       remoteRef: {key: updatedc/admission, property: hmac}

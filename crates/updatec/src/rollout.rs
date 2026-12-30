@@ -933,7 +933,7 @@ pub(crate) fn plan_rollouts(
         &movement,
     );
     // Regression-specific status projections. Movement itself already reads `movement_blocks`,
-    // the union of these halts and Draupnir compliance blocks; this section retains only the
+    // the union of these halts and admission compliance blocks; this section retains only the
     // evidence detail the existing `DeploymentHalted` statuses expose.
     let (halted_groups, set_halts) = if regressions.halts.is_empty() {
         (BTreeMap::new(), vec![Vec::new(); plans.len()])
