@@ -16,7 +16,7 @@ jobs:
       contents: read
       security-events: write
       pull-requests: write
-    uses: evan-hines-js/rust-pipeline/.github/workflows/update-watch.yml@9c0dc125b92fc487d42e2bd16fef10f025eec0d7
+    uses: evan-hines-js/rust-pipeline/.github/workflows/update-watch.yml@7300b89cdd905b2307e40dc6cebfe1868fb7248c
     with:
       held: '{"jiff": {"below": "1.0.0", "why": "tough and k8s-openapi take its 0.2 timestamps"}}'
       generated: '{"run": "scripts/generate-crds.sh", "writes": ["deploy/charts/updatec/crds/updated.dev_crds.yaml"]}'
