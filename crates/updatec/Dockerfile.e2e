@@ -1,7 +1,7 @@
 # Built on UBI like the shipped images, so one toolchain and one C library produce every binary
 # this repository ships. The RUNTIME below stays vanilla Ubuntu deliberately — see its comment —
-# and that pairing is safe in this direction only: UBI 9 is glibc 2.34 and Ubuntu 22.04 is 2.35, so
-# these binaries run there, while the reverse (bookworm's 2.36 onto UBI) would not start at all.
+# and that pairing is safe in this direction only: UBI 9's glibc is older than Ubuntu's, so these
+# binaries run there, while binaries built against a newer glibc would not start on UBI at all.
 FROM registry.access.redhat.com/ubi9/ubi@sha256:2d21cd0f4df65ece0483d3c4469887d09070077ebef20efb9f3da67016718096 AS build
 
 # `aws-lc-sys` builds its C sources with cmake; `zstd-sys` and `ring` need a C compiler.
