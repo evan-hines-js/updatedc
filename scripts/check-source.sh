@@ -53,11 +53,10 @@ case "$(uname -s)" in
     ;;
   *)
     generated_crds="$WORK/generated-crds.yaml"
-    cargo run -q -p updatec --example crdgen >"$generated_crds"
+    scripts/generate-crds.sh "$generated_crds"
     if ! diff -u deploy/charts/updatec/crds/updated.dev_crds.yaml "$generated_crds"; then
       echo "FAIL: deploy/charts/updatec/crds/updated.dev_crds.yaml is stale" >&2
-      echo "regenerate it with:" >&2
-      echo "  cargo run -q -p updatec --example crdgen > deploy/charts/updatec/crds/updated.dev_crds.yaml" >&2
+      echo "regenerate it with scripts/generate-crds.sh" >&2
       exit 1
     fi
     ;;

@@ -412,5 +412,5 @@ install is therefore usually waiting for that resource rather than failing.
 
 The chart lives at `deploy/charts/updatec`, and its CRDs at
 `deploy/charts/updatec/crds/updated.dev_crds.yaml`. They are generated from the Rust types
-(`cargo run -q -p updatec --example crdgen`) and CI fails the build if the checked-in copy has
+(`scripts/generate-crds.sh`) and CI fails the build if the checked-in copy has
 drifted, so the shipped file is always current.
