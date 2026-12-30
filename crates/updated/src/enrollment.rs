@@ -1063,15 +1063,14 @@ mod tests {
     }
 
     fn issue_test_leaf(ca_pem: &str, ca_key: &KeyPair, csr_pem: &str, name: &str) -> String {
-        let ca_params = CertificateParams::from_ca_cert_pem(ca_pem).unwrap();
-        let ca = ca_params.self_signed(ca_key).unwrap();
+        let ca = rcgen::Issuer::from_ca_cert_pem(ca_pem, ca_key).unwrap();
         let mut csr = CertificateSigningRequestParams::from_pem(csr_pem).unwrap();
         csr.params.is_ca = IsCa::NoCa;
         csr.params.distinguished_name = rcgen::DistinguishedName::new();
         csr.params.distinguished_name.push(DnType::CommonName, name);
         csr.params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
         csr.params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
-        csr.signed_by(&ca, ca_key).unwrap().pem()
+        csr.signed_by(&ca).unwrap().pem()
     }
 
     #[test]

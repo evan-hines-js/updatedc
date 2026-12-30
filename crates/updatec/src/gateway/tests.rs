@@ -360,7 +360,9 @@ fn a_deleting_agent_cannot_authorize_a_key_even_while_finalizers_keep_it_readabl
             TEST_LEAF_KEY
         ));
         agent.metadata.deletion_timestamp = Some(
-            k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(chrono::Utc::now()),
+            k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(
+                crate::runtime::k8s_timestamp_from_chrono(chrono::Utc::now()),
+            ),
         );
         assert!(!agent_authorizes_key(
             &agent,
@@ -374,12 +376,14 @@ fn a_deleting_agent_cannot_authorize_a_key_even_while_finalizers_keep_it_readabl
 #[test]
 fn identity_lookup_distinguishes_revocation_from_control_plane_failure() {
     let api_error = |code| {
-        kube::Error::Api(kube::core::ErrorResponse {
-            status: "Failure".into(),
-            message: "synthetic".into(),
-            reason: "synthetic".into(),
-            code,
-        })
+        let status: kube::core::Status = serde_json::from_value(serde_json::json!({
+            "status": "Failure",
+            "message": "synthetic",
+            "reason": "synthetic",
+            "code": code,
+        }))
+        .expect("synthetic Kubernetes status");
+        kube::Error::Api(Box::new(status))
     };
     assert_eq!(
         identity_object::<()>(Err(api_error(404))).unwrap_err(),
@@ -396,7 +400,9 @@ fn identity_lookup_distinguishes_revocation_from_control_plane_failure() {
 async fn a_deleting_repository_grants_no_fresh_authority() {
     let mut repository = crate::UpdateRepository::new(TEST_REPOSITORY, crate::tests::repository());
     repository.metadata.deletion_timestamp = Some(
-        k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(chrono::Utc::now()),
+        k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(
+            crate::runtime::k8s_timestamp_from_chrono(chrono::Utc::now()),
+        ),
     );
     let client = crate::tests::apiserver(move |method, path, _| {
         assert_eq!(method, Method::GET);
@@ -567,7 +573,9 @@ fn only_an_explicitly_reserved_name_may_be_completed_by_enrollment() {
     assert!(!adopts_preapproval(&established, &desired));
     let mut deleting = deferred(crate::AgentIdentityKind::Reserved);
     deleting.metadata.deletion_timestamp = Some(
-        k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(chrono::Utc::now()),
+        k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(
+            crate::runtime::k8s_timestamp_from_chrono(chrono::Utc::now()),
+        ),
     );
     assert!(!adopts_preapproval(&deleting, &desired));
     let mut other_name = deferred(crate::AgentIdentityKind::Reserved);
@@ -687,7 +695,9 @@ async fn assert_enrollment_refuses_changed_identity(deleting: bool) {
     if deleting {
         replacement.spec.identity = accepted.spec.identity.clone();
         replacement.metadata.deletion_timestamp = Some(
-            k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(chrono::Utc::now()),
+            k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(
+                crate::runtime::k8s_timestamp_from_chrono(chrono::Utc::now()),
+            ),
         );
     }
     replacement.status = Some(crate::UpdateAgentStatus {

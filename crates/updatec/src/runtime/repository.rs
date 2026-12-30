@@ -251,14 +251,18 @@ pub(crate) fn repository_capability_drain_remaining(
     repository: &UpdateRepository,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Result<Duration, StorageError> {
-    let deleted_at = repository
-        .metadata
-        .deletion_timestamp
-        .as_ref()
-        .ok_or_else(|| {
-            StorageError::Operation("repository finalization requires a deletion timestamp".into())
-        })?
-        .0;
+    let deleted_at = chrono_from_k8s_timestamp(
+        &repository
+            .metadata
+            .deletion_timestamp
+            .as_ref()
+            .ok_or_else(|| {
+                StorageError::Operation(
+                    "repository finalization requires a deletion timestamp".into(),
+                )
+            })?
+            .0,
+    );
     let drain = chrono::Duration::from_std(updated_contracts::dataflow::OBJECT_CAPABILITY_DRAIN)
         .map_err(|_| StorageError::Operation("repository capability drain is invalid".into()))?;
     Ok((deleted_at + drain - now)

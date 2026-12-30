@@ -1,11 +1,11 @@
 //! Canonical human-readable identities carried across signed and durable boundaries.
 
-use std::borrow::Borrow;
+use std::borrow::{Borrow, Cow};
 use std::fmt;
 use std::str::FromStr;
 
-use schemars::schema::{InstanceType, Schema, SchemaObject, StringValidation};
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema};
+use schemars::SchemaGenerator;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// The largest product, channel, platform or deployment identity.
@@ -149,21 +149,17 @@ impl fmt::Display for ResourceNameError {
 impl std::error::Error for ResourceNameError {}
 
 impl JsonSchema for ResourceName {
-    fn schema_name() -> String {
-        "ResourceName".to_owned()
+    fn schema_name() -> Cow<'static, str> {
+        Cow::Borrowed("ResourceName")
     }
 
-    fn json_schema(_: &mut schemars::gen::SchemaGenerator) -> Schema {
-        SchemaObject {
-            instance_type: Some(InstanceType::String.into()),
-            string: Some(Box::new(StringValidation {
-                max_length: Some(MAX_DNS_SUBDOMAIN_BYTES as u32),
-                min_length: Some(1),
-                pattern: Some(DNS_SUBDOMAIN_PATTERN.to_owned()),
-            })),
-            ..Default::default()
-        }
-        .into()
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        schemars::json_schema!({
+            "type": "string",
+            "minLength": 1,
+            "maxLength": MAX_DNS_SUBDOMAIN_BYTES,
+            "pattern": DNS_SUBDOMAIN_PATTERN,
+        })
     }
 }
 
@@ -303,11 +299,12 @@ mod tests {
 
     #[test]
     fn resource_name_schema_carries_the_runtime_grammar_and_bound() {
-        let schema = schemars::schema_for!(ResourceName);
-        let validation = schema.schema.string.expect("ResourceName must be a string");
-        assert_eq!(validation.min_length, Some(1));
-        assert_eq!(validation.max_length, Some(MAX_DNS_SUBDOMAIN_BYTES as u32));
-        assert_eq!(validation.pattern.as_deref(), Some(DNS_SUBDOMAIN_PATTERN));
+        let schema = serde_json::to_value(schemars::schema_for!(ResourceName))
+            .expect("schema serializes");
+        assert_eq!(schema["type"], "string");
+        assert_eq!(schema["minLength"], 1);
+        assert_eq!(schema["maxLength"], MAX_DNS_SUBDOMAIN_BYTES);
+        assert_eq!(schema["pattern"], DNS_SUBDOMAIN_PATTERN);
 
         assert_eq!(
             DNS_SUBDOMAIN_PATTERN,

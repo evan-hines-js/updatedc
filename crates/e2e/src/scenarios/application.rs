@@ -232,9 +232,6 @@ pub(crate) fn zero_downtime_upgrade(ctx: &Ctx) -> R {
                 dir.clone(),
             );
             std::thread::spawn(move || {
-                let agent = ureq::AgentBuilder::new()
-                    .timeout(Duration::from_secs(2))
-                    .build();
                 while !stop.load(Ordering::Relaxed) {
                     // A load balancer only routes to a node in rotation; a draining node being
                     // skipped is correct removal, not a dropped request. A drained node is polled
@@ -247,11 +244,7 @@ pub(crate) fn zero_downtime_upgrade(ctx: &Ctx) -> R {
                         continue;
                     }
                     served.fetch_add(1, Ordering::Relaxed);
-                    let ok = agent
-                        .get(&url)
-                        .call()
-                        .ok()
-                        .and_then(|response| response.into_string().ok())
+                    let ok = http_text(&url)
                         .is_some_and(|body| body == "1.0.0" || body == "2.0.0");
                     // The PRE-request rotation gate above is the whole condition: a real LB had
                     // already routed this request. Rechecking afterwards would race the withdrawal

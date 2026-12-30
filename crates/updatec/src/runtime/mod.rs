@@ -62,6 +62,25 @@ use updated_contracts::telemetry::Envelope;
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod chart_boundary;
 
+/// Convert a workspace wall-clock timestamp into the Kubernetes timestamp type.
+pub(crate) fn k8s_timestamp_from_chrono(
+    value: chrono::DateTime<chrono::Utc>,
+) -> k8s_openapi::jiff::Timestamp {
+    value
+        .to_rfc3339()
+        .parse()
+        .expect("chrono UTC timestamp is RFC 3339")
+}
+
+/// Convert a Kubernetes timestamp back into the workspace's wall-clock type.
+pub(crate) fn chrono_from_k8s_timestamp(
+    value: &k8s_openapi::jiff::Timestamp,
+) -> chrono::DateTime<chrono::Utc> {
+    chrono::DateTime::parse_from_rfc3339(&value.to_string())
+        .expect("Kubernetes timestamp is RFC 3339")
+        .with_timezone(&chrono::Utc)
+}
+
 const LEASE_SECONDS: i32 = 15;
 const BACKEND_FINALIZER: &str = "updated.dev/backend-resources";
 const BACKEND_FIELD_MANAGER: &str = "updatec-backends";
