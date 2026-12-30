@@ -62,23 +62,20 @@ use updated_contracts::telemetry::Envelope;
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod chart_boundary;
 
-/// Convert a workspace wall-clock timestamp into the Kubernetes timestamp type.
+/// A wall-clock time as Kubernetes takes it: to the microsecond, all a `MicroTime` carries.
 pub(crate) fn k8s_timestamp_from_chrono(
     value: chrono::DateTime<chrono::Utc>,
 ) -> k8s_openapi::jiff::Timestamp {
-    value
-        .to_rfc3339()
-        .parse()
-        .expect("chrono UTC timestamp is RFC 3339")
+    k8s_openapi::jiff::Timestamp::from_microsecond(value.timestamp_micros())
+        .expect("the wall clock is within the years Kubernetes can write")
 }
 
-/// Convert a Kubernetes timestamp back into the workspace's wall-clock type.
+/// A Kubernetes timestamp as the workspace's wall-clock type.
 pub(crate) fn chrono_from_k8s_timestamp(
     value: &k8s_openapi::jiff::Timestamp,
 ) -> chrono::DateTime<chrono::Utc> {
-    chrono::DateTime::parse_from_rfc3339(&value.to_string())
-        .expect("Kubernetes timestamp is RFC 3339")
-        .with_timezone(&chrono::Utc)
+    chrono::DateTime::from_timestamp_micros(value.as_microsecond())
+        .expect("chrono's range of years contains jiff's")
 }
 
 const LEASE_SECONDS: i32 = 15;

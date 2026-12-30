@@ -1051,11 +1051,10 @@ pub(crate) mod lease_tests {
     fn finalization_drain_is_anchored_to_the_api_server_deletion_timestamp() {
         let deleted_at = chrono::Utc::now();
         let mut repository = UpdateRepository::new("default", repository("updates"));
-        repository.metadata.deletion_timestamp = Some(
-            k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(k8s_timestamp_from_chrono(
-                deleted_at,
-            )),
-        );
+        repository.metadata.deletion_timestamp =
+            Some(k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(
+                k8s_timestamp_from_chrono(deleted_at),
+            ));
         assert_eq!(
             repository_capability_drain_remaining(&repository, deleted_at).unwrap(),
             updated_contracts::dataflow::OBJECT_CAPABILITY_DRAIN

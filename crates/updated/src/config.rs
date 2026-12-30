@@ -61,25 +61,6 @@ pub fn base_url_is_local(base_url: &str) -> Result<bool, String> {
         .map(|url| url.scheme() == "file")
 }
 
-#[cfg(test)]
-#[cfg_attr(coverage_nightly, coverage(off))]
-mod repository_location_tests {
-    use super::base_url_is_local;
-
-    #[test]
-    fn locality_uses_the_canonical_repository_grammar() {
-        #[cfg(windows)]
-        let native_file_base = "FILE:///C:/updated/";
-        #[cfg(not(windows))]
-        let native_file_base = "FILE:///opt/updated/";
-
-        assert!(base_url_is_local(native_file_base).unwrap());
-        assert!(!base_url_is_local("https://EXAMPLE.com:443/").unwrap());
-        assert!(base_url_is_local("file:relative").is_err());
-        assert!(base_url_is_local("http://example.com/").is_err());
-    }
-}
-
 /// Fully resolved repository input. Values of this type are constructed only
 /// after parsing a TUF-verified [`RepositoryAssignment`].
 #[derive(Debug, Clone)]
@@ -345,4 +326,23 @@ pub fn with_suffix(base: &Path, suffix: &str) -> PathBuf {
     let mut value = base.as_os_str().to_os_string();
     value.push(suffix);
     PathBuf::from(value)
+}
+
+#[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
+mod repository_location_tests {
+    use super::base_url_is_local;
+
+    #[test]
+    fn locality_uses_the_canonical_repository_grammar() {
+        #[cfg(windows)]
+        let native_file_base = "FILE:///C:/updated/";
+        #[cfg(not(windows))]
+        let native_file_base = "FILE:///opt/updated/";
+
+        assert!(base_url_is_local(native_file_base).unwrap());
+        assert!(!base_url_is_local("https://EXAMPLE.com:443/").unwrap());
+        assert!(base_url_is_local("file:relative").is_err());
+        assert!(base_url_is_local("http://example.com/").is_err());
+    }
 }

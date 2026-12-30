@@ -4,8 +4,8 @@ use std::borrow::{Borrow, Cow};
 use std::fmt;
 use std::str::FromStr;
 
-use schemars::{JsonSchema, Schema};
 use schemars::SchemaGenerator;
+use schemars::{JsonSchema, Schema};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// The largest product, channel, platform or deployment identity.
@@ -299,8 +299,8 @@ mod tests {
 
     #[test]
     fn resource_name_schema_carries_the_runtime_grammar_and_bound() {
-        let schema = serde_json::to_value(schemars::schema_for!(ResourceName))
-            .expect("schema serializes");
+        let schema =
+            serde_json::to_value(schemars::schema_for!(ResourceName)).expect("schema serializes");
         assert_eq!(schema["type"], "string");
         assert_eq!(schema["minLength"], 1);
         assert_eq!(schema["maxLength"], MAX_DNS_SUBDOMAIN_BYTES);

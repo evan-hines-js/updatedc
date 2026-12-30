@@ -109,8 +109,7 @@ pub fn csr_public_key(csr_pem: &str) -> io::Result<P256PublicKey> {
 /// cert-manager CA the gateway trusts as its mTLS `client_ca`, so the leaves it mints are accepted
 /// on the steady-state gateway.
 pub struct IssuingCa {
-    cert_pem: String,
-    key: KeyPair,
+    issuer: Issuer<'static, KeyPair>,
 }
 
 impl IssuingCa {
@@ -147,19 +146,15 @@ impl IssuingCa {
                 "issuing certificate must be a CA permitted to sign certificates",
             ));
         }
-        let certificate_key: &[u8] = parsed.public_key().subject_public_key.data.as_ref();
-        if !remainder.is_empty() || certificate_key != key.der_bytes() {
+        if !remainder.is_empty() || parsed.public_key().raw != key.subject_public_key_info() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "issuing CA certificate and private key do not match",
             ));
         }
-        Issuer::from_ca_cert_pem(cert_pem, &key)
+        let issuer = Issuer::from_ca_cert_pem(cert_pem, key)
             .map_err(|error| io::Error::other(format!("reconstructing issuing CA: {error}")))?;
-        Ok(Self {
-            cert_pem: cert_pem.to_owned(),
-            key,
-        })
+        Ok(Self { issuer })
     }
 
     /// Sign a node CSR into a client certificate. The CSR's subject and SAN are **discarded**: the
@@ -198,10 +193,8 @@ impl IssuingCa {
             rcgen::date_time_ymd(issued.year(), issued.month() as u8, issued.day() as u8);
         csr.params.not_after =
             rcgen::date_time_ymd(expires.year(), expires.month() as u8, expires.day() as u8);
-        let issuer = Issuer::from_ca_cert_pem(&self.cert_pem, &self.key)
-            .map_err(|error| io::Error::other(format!("reconstructing issuing CA: {error}")))?;
         let leaf = csr
-            .signed_by(&issuer)
+            .signed_by(&self.issuer)
             .map_err(|error| io::Error::other(format!("signing join CSR: {error}")))?;
         Ok(leaf.pem())
     }
@@ -311,8 +304,7 @@ mod tests {
         // rewords this, confirm the new text still names a signature failure rather than relaxing
         // the assertion.
         assert!(
-            error.contains("parsing CSR")
-                && (error.contains("ring error") || error.contains("Invalid CSR signature")),
+            error.contains("parsing CSR") && error.contains("Invalid CSR signature"),
             "the refusal must come from verifying the self-signature, not from malformed DER: \
              {error}"
         );
