@@ -437,7 +437,7 @@ pub(crate) struct StatusSnapshot<'a> {
     /// the one place a halted SET-LESS group is operator-visible.
     pub(crate) halted_groups: &'a BTreeMap<String, crate::HaltedDeployment>,
     /// The one external-admission verdict used by planning this generation; status projects this
-    /// exact object rather than calling Draupnir or re-deriving policy.
+    /// exact object rather than calling the admission service or re-deriving policy.
     pub(crate) admission: &'a crate::admission::AdmissionEvaluation,
     /// Manual-agent name to the exact repository-relative enrollment object published this pass.
     pub(crate) enrollment_objects: &'a BTreeMap<String, String>,

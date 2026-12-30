@@ -88,7 +88,7 @@ pub mod window;
 
 pub use window::{CalendarEntry, RolloutWindow, Weekday};
 
-/// The operator-selected consequence of an authoritative Draupnir verdict. These are enums rather
+/// The operator-selected consequence of an authoritative admission verdict. These are enums rather
 /// than booleans so the generated CRD is self-documenting and cannot accumulate two inverse knobs
 /// for the same decision.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
@@ -128,15 +128,15 @@ pub struct AdmissionWebhookSpec {
     /// HMAC-SHA256 (`X-Updated-Signature: sha256=<hex>`). Caller authentication only: the response
     /// is authenticated by [`Self::decision_public_key`] instead.
     pub secret_ref: LocalSecretReference,
-    /// Draupnir's admission public key, pinned here the way a release-signing root is pinned:
+    /// The admission service's public key, pinned here the way a release-signing root is pinned:
     /// hex of an uncompressed P-256 point (65 bytes, `04`-prefixed), the same encoding
     /// [`AgentIdentity::public_key`] uses, so the fleet has exactly one public-key encoding.
     ///
     /// The decision is an authoritative compliance assertion that gates deployment, so it is signed
     /// ASYMMETRICALLY over the exact response body bytes and verified against this pin. A shared
     /// HMAC could not serve here: this control plane holds that key, so it could mint its own
-    /// verdict, and no third party could ever verify what Draupnir decided. Because the signed
-    /// document is byte-identical to the enforced one, Draupnir's retained attestation — which
+    /// verdict, and no third party could ever verify what the admission service decided. Because the signed
+    /// document is byte-identical to the enforced one, the admission service's retained attestation — which
     /// embeds the digest of these bytes — cannot silently disagree with what was enforced.
     ///
     /// There is no unsigned or symmetric fallback: a policy that cannot verify a decision has no
@@ -147,9 +147,9 @@ pub struct AdmissionWebhookSpec {
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AdmissionActions {
-    /// What to do when Draupnir has information and declares the subject noncompliant.
+    /// What to do when the admission service has information and declares the subject noncompliant.
     pub non_compliant: AdmissionAction,
-    /// What to do when Draupnir authoritatively says it has no information for the subject.
+    /// What to do when the admission service authoritatively says it has no information for the subject.
     /// Transport failure, a missing verdict, and `Pending` are not `NoInformation`; they always
     /// hold movement until an authoritative response arrives.
     pub no_information: AdmissionAction,
@@ -943,7 +943,7 @@ pub struct UpdateRepositorySpec {
     #[serde(default = "default_state_max_shards")]
     #[schemars(range(min = 1, max = "crate::runtime::MAX_ADMITTED_STATE_SHARDS"))]
     pub state_max_shards: u8,
-    /// Optional namespace-local release-admission policy. Presence enables the one Draupnir
+    /// Optional namespace-local release-admission policy. Presence enables the one release-admission
     /// integration path; absence disables external admission. Policy behavior lives only in the
     /// referenced CRD, never in environment variables or group-level overrides.
     #[serde(default, skip_serializing_if = "Option::is_none")]

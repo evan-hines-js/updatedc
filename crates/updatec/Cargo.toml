@@ -22,7 +22,7 @@ chrono.workspace = true
 futures.workspace = true
 foundation = { path = "../foundation" }
 hex.workspace = true
-# Draupnir's admission decision signature travels base64 in a header; the pinned key is hex, like
+# The admission service's decision signature travels base64 in a header; the pinned key is hex, like
 # every other pinned key here.
 base64.workspace = true
 k8s-openapi.workspace = true

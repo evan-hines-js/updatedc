@@ -1649,7 +1649,7 @@ mod tests {
     #[test]
     fn the_pae_binds_the_type_and_the_lengths() {
         // The exact bytes DSSE specifies. Pinned because every other implementation — including
-        // Draupnir's Elixir verifier — must produce this byte-for-byte or nothing interoperates.
+        // a verifier in another language — must produce this byte-for-byte or nothing interoperates.
         assert_eq!(
             pae(b"hi", "t/x"),
             b"DSSEv1 3 t/x 2 hi".to_vec(),

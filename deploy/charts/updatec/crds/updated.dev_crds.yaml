@@ -30,7 +30,7 @@ spec:
                 properties:
                   noInformation:
                     description: |-
-                      What to do when Draupnir authoritatively says it has no information for the subject.
+                      What to do when the admission service authoritatively says it has no information for the subject.
                       Transport failure, a missing verdict, and `Pending` are not `NoInformation`; they always
                       hold movement until an authoritative response arrives.
                     enum:
@@ -38,7 +38,7 @@ spec:
                     - Block
                     type: string
                   nonCompliant:
-                    description: What to do when Draupnir has information and declares the subject noncompliant.
+                    description: What to do when the admission service has information and declares the subject noncompliant.
                     enum:
                     - Allow
                     - Block
@@ -51,15 +51,15 @@ spec:
                 properties:
                   decisionPublicKey:
                     description: |-
-                      Draupnir's admission public key, pinned here the way a release-signing root is pinned:
+                      The admission service's public key, pinned here the way a release-signing root is pinned:
                       hex of an uncompressed P-256 point (65 bytes, `04`-prefixed), the same encoding
                       [`AgentIdentity::public_key`] uses, so the fleet has exactly one public-key encoding.
 
                       The decision is an authoritative compliance assertion that gates deployment, so it is signed
                       ASYMMETRICALLY over the exact response body bytes and verified against this pin. A shared
                       HMAC could not serve here: this control plane holds that key, so it could mint its own
-                      verdict, and no third party could ever verify what Draupnir decided. Because the signed
-                      document is byte-identical to the enforced one, Draupnir's retained attestation — which
+                      verdict, and no third party could ever verify what the admission service decided. Because the signed
+                      document is byte-identical to the enforced one, the admission service's retained attestation — which
                       embeds the digest of these bytes — cannot silently disagree with what was enforced.
 
                       There is no unsigned or symmetric fallback: a policy that cannot verify a decision has no
@@ -1310,7 +1310,7 @@ spec:
             properties:
               admissionPolicyRef:
                 description: |-
-                  Optional namespace-local release-admission policy. Presence enables the one Draupnir
+                  Optional namespace-local release-admission policy. Presence enables the one release-admission
                   integration path; absence disables external admission. Policy behavior lives only in the
                   referenced CRD, never in environment variables or group-level overrides.
                 nullable: true

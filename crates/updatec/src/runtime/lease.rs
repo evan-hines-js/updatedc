@@ -995,7 +995,7 @@ pub(crate) mod lease_tests {
         let without = repository("updates");
         let mut with = without.clone();
         with.admission_policy_ref = Some(crate::LocalObjectReference {
-            name: "draupnir".into(),
+            name: "admission".into(),
         });
         assert_eq!(
             desired_publication_digest(&without, "plan").unwrap(),

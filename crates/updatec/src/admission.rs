@@ -1,4 +1,4 @@
-//! Draupnir release admission.
+//! Release admission.
 //!
 //! The webhook is deliberately both the event notification and the decision endpoint. Each POST
 //! carries the complete active subject set, so delivery is idempotent and neither side has to make
@@ -22,8 +22,8 @@ use crate::{
 };
 
 pub const ADMISSION_SCHEMA: u32 = 1;
-/// The header carrying Draupnir's asymmetric signature over the exact response body bytes.
-const DECISION_SIGNATURE_HEADER: &str = "x-draupnir-admission-signature";
+/// The header carrying the admission service's asymmetric signature over the exact response body bytes.
+const DECISION_SIGNATURE_HEADER: &str = "x-updated-admission-signature";
 /// The one algorithm this contract admits: ECDSA P-256 with SHA-256, ASN.1 DER signature, base64.
 /// Named in the header so a future algorithm is a visible protocol change rather than a silent
 /// reinterpretation of the same bytes.
@@ -39,7 +39,7 @@ static HTTP_CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(||
         .map_err(|error| format!("building admission HTTP client: {error}"))
 });
 
-/// The exact release facts Draupnir evaluates today. New policy-bearing manifest facts belong in
+/// The exact release facts the admission service evaluates today. New policy-bearing manifest facts belong in
 /// this typed object under a new protocol schema; arbitrary JSON would create an undocumented
 /// second manifest API and make cache identities unstable.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,7 +59,7 @@ impl AdmissionSubject {
     fn for_package(sha256: &str) -> Self {
         // WIRE CONTRACT — these exact bytes are reproduced by the other side.
         //
-        // Draupnir recomputes this digest on ingest and refuses any request whose subject id does
+        // The admission service recomputes this digest on ingest and refuses any request whose subject id does
         // not bind its own facts, so a caller cannot present facts under someone else's id. That
         // makes this local-looking struct a cross-system contract: the serialization is the
         // agreement, not just an implementation detail.
@@ -126,7 +126,7 @@ pub struct AdmissionResponse {
     pub schema: u32,
     /// Exact nonce from the request. It prevents replay of an older signed decision set.
     pub request_id: String,
-    /// Draupnir's opaque decision-set revision, surfaced for diagnosis and audit correlation.
+    /// The admission service's opaque decision-set revision, surfaced for diagnosis and audit correlation.
     pub revision: String,
     pub decisions: Vec<SubjectDecision>,
 }
@@ -139,7 +139,7 @@ struct AdmissionEndpoint<'a> {
     url: &'a str,
     /// HMAC key authenticating the request bytes. Caller authentication only.
     request_key: &'a [u8],
-    /// Draupnir's pinned public key, as an uncompressed P-256 point.
+    /// The admission service's pinned public key, as an uncompressed P-256 point.
     decision_key: &'a P256PublicKey,
 }
 
@@ -401,7 +401,7 @@ impl AdmissionEvaluation {
             allowed,
             reason,
             message: status_message(format!(
-                "UpdateAdmissionPolicy {policy} {action} subject {} at Draupnir revision {revision}: {detail}",
+                "UpdateAdmissionPolicy {policy} {action} subject {} at admission revision {revision}: {detail}",
                 subject.id
             )),
         })
@@ -411,19 +411,19 @@ impl AdmissionEvaluation {
 /// The pinned decision key, decoded and shape-checked once before any request is sent.
 ///
 /// A malformed pin is refused here rather than at verification time: reaching the verifier, it
-/// would fail every signature and be indistinguishable in the logs from Draupnir forging or a
+/// would fail every signature and be indistinguishable in the logs from the admission service forging or a
 /// tampered response. [`P256PublicKey`] is the same gate every other pinned key in this system is
 /// admitted through, so the boundary check and the verification cannot drift.
 fn decision_public_key(encoded: &str) -> Result<P256PublicKey, String> {
     P256PublicKey::parse_hex(encoded.trim()).map_err(|error| format!("decisionPublicKey {error}"))
 }
 
-/// Verify Draupnir's signature over the EXACT bytes received.
+/// Verify the admission service's signature over the EXACT bytes received.
 ///
 /// The bytes verified here are the bytes decoded into the decision set, so the signed document and
 /// the enforced document are the same document. Verifying a re-serialization instead would let the
 /// two drift the first time a field ordering or an escape changed, and would break the binding
-/// Draupnir's retained attestation depends on.
+/// the admission service's retained attestation depends on.
 fn verify_decision_signature(public_key: &P256PublicKey, body: &[u8], header: &str) -> bool {
     use base64::Engine as _;
 
@@ -579,7 +579,7 @@ pub(crate) async fn evaluate(
 /// One admission round trip. The two directions authenticate differently and deliberately so:
 /// the REQUEST proves which caller is asking (HMAC, a shared secret, symmetric because both ends
 /// may legitimately produce it), while the RESPONSE is an authoritative compliance assertion that
-/// gates deployment and is therefore signed by Draupnir alone, verified here against a pinned
+/// gates deployment and is therefore signed by the admission service alone, verified here against a pinned
 /// public key this control plane cannot sign with.
 async fn fetch(
     endpoint: &AdmissionEndpoint<'_>,
@@ -697,7 +697,7 @@ fn validate_response(
 mod tests {
     use super::*;
 
-    /// A throwaway Draupnir admission key. Tests sign the exact response bytes with it and pin its
+    /// A throwaway admission key. Tests sign the exact response bytes with it and pin its
     /// public point, so they exercise the real ECDSA path rather than a stubbed verifier — the
     /// whole point of the change is that only the holder of this key can produce a verdict.
     struct DecisionKey {
@@ -718,7 +718,7 @@ mod tests {
             Self { key, point }
         }
 
-        /// The header value Draupnir sends: the algorithm it signed with, then the DER signature.
+        /// The header value the admission service sends: the algorithm it signed with, then the DER signature.
         fn header(&self, body: &[u8]) -> String {
             use base64::Engine as _;
 
@@ -749,11 +749,11 @@ mod tests {
         }
     }
 
-    /// The property the whole asymmetric change exists for: only the holder of Draupnir's private
+    /// The property the whole asymmetric change exists for: only the holder of the admission service's private
     /// key can produce a verdict this control plane will act on. Every other case is a refusal,
     /// because a decision that fails to verify has no safe reading.
     #[test]
-    fn only_draupnirs_key_over_these_exact_bytes_yields_a_verdict() {
+    fn only_the_pinned_key_over_these_exact_bytes_yields_a_verdict() {
         let body = br#"{"schema":1,"revision":"r1","decisions":[]}"#;
         let signed = DECISION_KEY.header(body);
         assert!(verify_decision_signature(
@@ -799,7 +799,7 @@ mod tests {
     }
 
     /// A pin that cannot verify anything must be refused before a request is ever sent. Reaching
-    /// the verifier, it would fail every signature and look exactly like Draupnir being forged.
+    /// the verifier, it would fail every signature and look exactly like the admission service being forged.
     #[test]
     fn a_malformed_pin_is_refused_at_the_boundary() {
         assert_eq!(
@@ -847,7 +847,7 @@ mod tests {
     ) -> AdmissionEvaluation {
         let subject = AdmissionSubject::for_deployment(deployment);
         AdmissionEvaluation {
-            policy_name: Some("draupnir".into()),
+            policy_name: Some("admission".into()),
             revision: Some("r1".into()),
             error: None,
             actions: Some(actions),
@@ -956,7 +956,7 @@ mod tests {
         );
         assert!(
             !AdmissionEvaluation {
-                policy_name: Some("draupnir".into()),
+                policy_name: Some("admission".into()),
                 revision: None,
                 error: Some("down".into()),
                 actions: Some(allow),
@@ -1126,11 +1126,11 @@ mod tests {
         let start = Instant::now();
         let mut cache = AdmissionCache::default();
         cache
-            .decisions("draupnir", "p1", &endpoint(&url), &query, start)
+            .decisions("admission", "p1", &endpoint(&url), &query, start)
             .await;
         cache
             .decisions(
-                "draupnir",
+                "admission",
                 "p1",
                 &endpoint(&url),
                 &query,
@@ -1155,7 +1155,7 @@ mod tests {
             .push(AdmissionSubject::for_deployment(&first));
         cache
             .decisions(
-                "draupnir",
+                "admission",
                 "p1",
                 &endpoint(&url),
                 &query,
@@ -1170,7 +1170,7 @@ mod tests {
 
         cache
             .decisions(
-                "draupnir",
+                "admission",
                 "p1",
                 &endpoint(&url),
                 &query,
@@ -1219,11 +1219,11 @@ mod tests {
         let start = Instant::now();
         let mut cache = AdmissionCache::default();
         cache
-            .decisions("draupnir", "p1", &endpoint(&url), &query, start)
+            .decisions("admission", "p1", &endpoint(&url), &query, start)
             .await;
         cache
             .decisions(
-                "draupnir",
+                "admission",
                 "p1",
                 &endpoint(&url),
                 &query,
@@ -1244,7 +1244,7 @@ mod tests {
             .push(AdmissionSubject::for_deployment(&deployment));
         cache
             .decisions(
-                "draupnir",
+                "admission",
                 "p1",
                 &endpoint(&url),
                 &query,
@@ -1255,7 +1255,7 @@ mod tests {
 
         cache
             .decisions(
-                "draupnir",
+                "admission",
                 "p1",
                 &endpoint(&url),
                 &query,
@@ -1313,7 +1313,7 @@ mod tests {
             .with_state(calls.clone());
         let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         let mut policy = UpdateAdmissionPolicy::new(
-            "draupnir",
+            "admission",
             crate::UpdateAdmissionPolicySpec {
                 webhook: crate::AdmissionWebhookSpec {
                     url: format!("http://{address}/decide"),
@@ -1356,7 +1356,7 @@ mod tests {
             &mut cache,
             &policies,
             &secrets,
-            Some("draupnir"),
+            Some("admission"),
             "ns",
             "repo",
             std::iter::once(&deployment),
@@ -1379,7 +1379,7 @@ mod tests {
             &mut cache,
             &policies,
             &secrets,
-            Some("draupnir"),
+            Some("admission"),
             "ns",
             "repo",
             std::iter::once(&deployment),
@@ -1461,7 +1461,7 @@ mod tests {
             subjects: vec![AdmissionSubject::for_deployment(&deployment)],
         };
         let error = fetch(
-            &endpoint("https://draupnir.example/decide?token=secret"),
+            &endpoint("https://admission.example/decide?token=secret"),
             &request,
         )
         .await
