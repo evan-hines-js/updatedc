@@ -1089,15 +1089,14 @@ pub(crate) async fn assert_metrics_exposed() -> Result<(), Box<dyn std::error::E
     }
     // Zero means the fleet report index was never once read — a fleet-wide drain waiting to
     // happen when no cached report exists.
-    for series in ["healthproxy_reports_timestamp_seconds"] {
-        match samples(&healthproxy_metrics, series).as_slice() {
-            [("", value)] if *value > 0.0 => {}
-            other => {
-                return Err(format!(
-                    "healthproxy exposition never observed the document behind {series}: {other:?}"
-                )
-                .into())
-            }
+    let series = "healthproxy_reports_timestamp_seconds";
+    match samples(&healthproxy_metrics, series).as_slice() {
+        [("", value)] if *value > 0.0 => {}
+        other => {
+            return Err(format!(
+                "healthproxy exposition never observed the document behind {series}: {other:?}"
+            )
+            .into())
         }
     }
     println!("[e2e] metrics verified: controller and healthproxy expositions serve their gauges");

@@ -723,13 +723,13 @@ esac
         let (previous, previous_sha) = stage_payload("1.0.0");
         let (candidate, candidate_sha) = stage_payload("2.0.0");
         let reconciler = Box::new(updated::command_adapter::execution_for(&source, "app").unwrap());
+        // Where Cargo keeps a test's executable below the profile's folder is its own affair.
         opts.helper_executable = std::env::current_exe()
             .unwrap()
-            .parent()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .join("updated-agent");
+            .ancestors()
+            .map(|directory| directory.join("updated-agent"))
+            .find(|path| path.is_file())
+            .expect("the agent is built beside its tests");
         let installed = InstalledState::proven(
             lineage(),
             previous.clone(),

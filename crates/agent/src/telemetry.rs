@@ -645,7 +645,8 @@ mod tests {
             .subject_alt_names
             .push(SanType::IpAddress("127.0.0.1".parse().unwrap()));
         server_params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
-        let server = server_params.signed_by(&server_key, &ca, &ca_key).unwrap();
+        let issuer = rcgen::Issuer::new(ca_params, &ca_key);
+        let server = server_params.signed_by(&server_key, &issuer).unwrap();
         let server_config = tokio_rustls::rustls::ServerConfig::builder_with_provider(Arc::new(
             updated::tls::crypto_provider(),
         ))

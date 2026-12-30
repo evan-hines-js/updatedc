@@ -189,7 +189,7 @@ pub(crate) fn release_enrollment_lock_spec(
     }
     spec.holder_identity = None;
     spec.lease_duration_seconds = Some(ENROLLMENT_LOCK_SECONDS);
-    spec.renew_time = Some(MicroTime(now));
+    spec.renew_time = Some(MicroTime(crate::runtime::k8s_timestamp_from_chrono(now)));
     true
 }
 
@@ -209,8 +209,8 @@ pub(crate) fn enrollment_lock_spec(
     LeaseSpec {
         holder_identity: Some(holder.into()),
         lease_duration_seconds: Some(ENROLLMENT_LOCK_SECONDS),
-        acquire_time: Some(MicroTime(now)),
-        renew_time: Some(MicroTime(now)),
+        acquire_time: Some(MicroTime(crate::runtime::k8s_timestamp_from_chrono(now))),
+        renew_time: Some(MicroTime(crate::runtime::k8s_timestamp_from_chrono(now))),
         lease_transitions: Some(transitions),
         preferred_holder: None,
         strategy: None,

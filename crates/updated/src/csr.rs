@@ -10,7 +10,7 @@ use rcgen::{CertificateParams, DnType, KeyPair};
 /// Generate a fresh keypair and return its PKCS#8 PEM. The private key never leaves the node; it is
 /// generated once, persisted, and reused for both the mTLS leaf and telemetry signing.
 pub fn generate_key() -> io::Result<String> {
-    let key = KeyPair::generate()
+    let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)
         .map_err(|error| io::Error::other(format!("generating keypair: {error}")))?;
     Ok(key.serialize_pem())
 }

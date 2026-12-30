@@ -62,6 +62,27 @@ use updated_contracts::telemetry::Envelope;
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod chart_boundary;
 
+/// A wall-clock time as Kubernetes takes it.
+pub(crate) fn k8s_timestamp_from_chrono(
+    value: chrono::DateTime<chrono::Utc>,
+) -> k8s_openapi::jiff::Timestamp {
+    k8s_openapi::jiff::Timestamp::new(value.timestamp(), value.timestamp_subsec_nanos() as i32)
+        .expect("the wall clock is within the years Kubernetes can write")
+}
+
+/// A Kubernetes timestamp as the workspace's wall-clock type.
+pub(crate) fn chrono_from_k8s_timestamp(
+    value: &k8s_openapi::jiff::Timestamp,
+) -> chrono::DateTime<chrono::Utc> {
+    // Never negative this way: before 1970 a jiff timestamp counts its fraction backwards.
+    let nanos = value.as_nanosecond();
+    chrono::DateTime::from_timestamp(
+        nanos.div_euclid(1_000_000_000) as i64,
+        nanos.rem_euclid(1_000_000_000) as u32,
+    )
+    .expect("chrono's range of years contains jiff's")
+}
+
 const LEASE_SECONDS: i32 = 15;
 const BACKEND_FINALIZER: &str = "updated.dev/backend-resources";
 const BACKEND_FIELD_MANAGER: &str = "updatec-backends";

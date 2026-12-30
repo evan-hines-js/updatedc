@@ -695,10 +695,12 @@ impl Deployment {
     /// pod restarts), which is why in-transaction `verify` proves the activation from durable live
     /// state instead.
     fn observed_version(&self) -> Result<String, Error> {
-        Ok(ureq::get(&workload_version_url())
-            .timeout(Duration::from_secs(2))
-            .call()?
-            .into_string()?)
+        let agent = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(2)))
+            .build()
+            .new_agent();
+        let mut response = agent.get(&workload_version_url()).call()?;
+        Ok(response.body_mut().read_to_string()?)
     }
 }
 

@@ -16,7 +16,9 @@ jobs:
       contents: read
       security-events: write
       pull-requests: write
-    uses: evan-hines-js/rust-pipeline/.github/workflows/update-watch.yml@efb65a49988e3bf8eac8a4cf92ec2cc0fb1ccdf1
+    uses: evan-hines-js/rust-pipeline/.github/workflows/update-watch.yml@6bf7048cf256e1ec243f90f48d4bdc9c188ee848
+    with:
+      held: '{"jiff": {"below": "1.0.0", "why": "tough and k8s-openapi take its 0.2 timestamps"}}'
     secrets:
       AI_API_KEY: ${{ secrets.AI_API_KEY }}
       WATCH_READ_TOKEN: ${{ secrets.WATCH_READ_TOKEN }}

@@ -581,11 +581,13 @@ pub fn sha256_hex(path: &Path) -> R<String> {
 
 /// GET `url`, returning the body on a 2xx response.
 pub fn http_text(url: &str) -> Option<String> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(1))
-        .timeout(Duration::from_secs(2))
-        .build();
-    agent.get(url).call().ok()?.into_string().ok()
+    let agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(1)))
+        .timeout_global(Some(Duration::from_secs(2)))
+        .build()
+        .new_agent();
+    let mut response = agent.get(url).call().ok()?;
+    response.body_mut().read_to_string().ok()
 }
 
 /// Poll until `GET http://<addr>/version` equals `want`.

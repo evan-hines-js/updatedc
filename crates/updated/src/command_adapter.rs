@@ -136,23 +136,6 @@ pub struct PackageInfo {
     pub health_check: bool,
 }
 
-#[cfg(test)]
-mod budget_tests {
-    #[test]
-    fn inspection_budget_includes_its_preceding_health_observation() {
-        let config: super::Config = serde_json::from_value(serde_json::json!({
-            "schema": super::API,
-            "deploy": {"argv": ["app"], "timeoutSeconds": 5},
-            "health": {"argv": ["health"], "timeoutSeconds": 20},
-            "inspect": {"argv": ["inspect"], "timeoutSeconds": 100},
-            "replay": {"policy": "safe"},
-            "recovery": {"policy": "manual"}
-        }))
-        .unwrap();
-        config.validate().unwrap();
-        assert_eq!(super::package_info(&config).timeout_millis, 125_000);
-    }
-}
 pub(crate) fn read_config_bytes(payload: &Path) -> io::Result<Vec<u8>> {
     foundation::file::read_bounded_regular(
         &payload.join(CONFIG),
@@ -913,4 +896,22 @@ fn launch(context: &Context, procedure: &Procedure) -> io::Result<Option<i32>> {
         );
     let deadline = Instant::now() + Duration::from_secs(procedure.timeout_seconds);
     foundation::process::run_to_exit(command, deadline)
+}
+
+#[cfg(test)]
+mod budget_tests {
+    #[test]
+    fn inspection_budget_includes_its_preceding_health_observation() {
+        let config: super::Config = serde_json::from_value(serde_json::json!({
+            "schema": super::API,
+            "deploy": {"argv": ["app"], "timeoutSeconds": 5},
+            "health": {"argv": ["health"], "timeoutSeconds": 20},
+            "inspect": {"argv": ["inspect"], "timeoutSeconds": 100},
+            "replay": {"policy": "safe"},
+            "recovery": {"policy": "manual"}
+        }))
+        .unwrap();
+        config.validate().unwrap();
+        assert_eq!(super::package_info(&config).timeout_millis, 125_000);
+    }
 }

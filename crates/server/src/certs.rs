@@ -32,6 +32,7 @@ pub async fn generate(dir: &Path, server_sans: &[String]) -> R {
         .push(DnType::CommonName, "updated fleet CA");
     ca_params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     let ca_cert = ca_params.self_signed(&ca_key)?;
+    let issuer = rcgen::Issuer::new(ca_params, &ca_key);
 
     // The gateway's server identity, valid for every name the agents reach it by. Each SAN is an
     // IP address SAN when it parses as one (rustls matches those literally) and a DNS SAN
@@ -50,7 +51,7 @@ pub async fn generate(dir: &Path, server_sans: &[String]) -> R {
         .push(DnType::CommonName, "updated gateway");
     server_params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
     server_params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
-    let server_cert = server_params.signed_by(&server_key, &ca_cert, &ca_key)?;
+    let server_cert = server_params.signed_by(&server_key, &issuer)?;
 
     // The fixture node's identity — verified by the gateway against the CA and named exactly as
     // the one agent every standalone integration scenario provisions.
@@ -61,7 +62,7 @@ pub async fn generate(dir: &Path, server_sans: &[String]) -> R {
         .push(DnType::CommonName, "agent");
     client_params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
     client_params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
-    let client_cert = client_params.signed_by(&client_key, &ca_cert, &ca_key)?;
+    let client_cert = client_params.signed_by(&client_key, &issuer)?;
 
     write_public(dir, "ca.crt", &ca_cert.pem()).await?;
     write_public(dir, "server.crt", &server_cert.pem()).await?;

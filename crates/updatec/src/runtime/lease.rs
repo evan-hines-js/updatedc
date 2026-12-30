@@ -119,8 +119,8 @@ pub(crate) fn new_lease_spec(
     LeaseSpec {
         holder_identity: Some(identity.into()),
         lease_duration_seconds: Some(LEASE_SECONDS),
-        acquire_time: Some(MicroTime(now)),
-        renew_time: Some(MicroTime(now)),
+        acquire_time: Some(MicroTime(k8s_timestamp_from_chrono(now))),
+        renew_time: Some(MicroTime(k8s_timestamp_from_chrono(now))),
         lease_transitions: Some(transitions),
         preferred_holder: None,
         strategy: None,
@@ -140,7 +140,11 @@ pub(crate) fn new_lease_spec(
 ///
 /// A missing `renewTime` reads as expired: a lease nobody has renewed is not held.
 pub(crate) fn lease_expired(spec: &LeaseSpec, now: chrono::DateTime<chrono::Utc>) -> bool {
-    let Some(renewed) = spec.renew_time.as_ref().map(|time| time.0) else {
+    let Some(renewed) = spec
+        .renew_time
+        .as_ref()
+        .map(|time| chrono_from_k8s_timestamp(&time.0))
+    else {
         return true;
     };
     let seconds = spec.lease_duration_seconds.unwrap_or_default().max(0) as i64;
@@ -1047,9 +1051,10 @@ pub(crate) mod lease_tests {
     fn finalization_drain_is_anchored_to_the_api_server_deletion_timestamp() {
         let deleted_at = chrono::Utc::now();
         let mut repository = UpdateRepository::new("default", repository("updates"));
-        repository.metadata.deletion_timestamp = Some(
-            k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(deleted_at),
-        );
+        repository.metadata.deletion_timestamp =
+            Some(k8s_openapi::apimachinery::pkg::apis::meta::v1::Time(
+                k8s_timestamp_from_chrono(deleted_at),
+            ));
         assert_eq!(
             repository_capability_drain_remaining(&repository, deleted_at).unwrap(),
             updated_contracts::dataflow::OBJECT_CAPABILITY_DRAIN
