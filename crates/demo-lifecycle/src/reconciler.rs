@@ -349,8 +349,9 @@ impl Deployment {
     /// The durable half of `start`: everything the release must have on disk before its process
     /// may run.
     fn publish_release(&self) -> Result<(), Error> {
-        if self.attempt == attempt::BOOT {
-            // Cold install and ordinary restart have no update transaction. Materialize any
+        if attempt::is_reserved(&self.attempt) {
+            // Cold install, ordinary restart and the agent's recurring converge have no update
+            // transaction. Materialize any
             // provider-owned steady state that an update's activate/finalize phases would have
             // produced, without overwriting an existing deployment on restart.
             self.initialize_legacy_file("application.war", &self.payload)?;
@@ -570,30 +571,31 @@ impl Deployment {
     /// Whether the recorded workload is still serving: `Some(true)` it is, `Some(false)` it is
     /// observably gone, `None` when this platform cannot tell.
     ///
-    /// A detached workload is reparented to whatever runs as pid 1, which reaps its own children
-    /// and nothing else, so a crashed one lingers as a zombie that answers `kill -0` and serves
-    /// nothing: the process state, not its mere existence, is what says the workload is still
-    /// there. That state is read from `/proc`, which the Linux nodes this demo deploys to have —
-    /// the crate is gated `cfg(unix)` so the rest of the workspace still builds and tests
-    /// elsewhere, not because owning a workload through `/proc` is portable. Everywhere else the
-    /// answer is "unknown", and each caller below says what it does with that rather than letting
-    /// it silently mean "gone": read as "gone", it let `stop_workload` skip its `SIGKILL`
-    /// escalation and return while the old workload still held the port.
+    /// The record outlives a container restart, which gives its pid to another process, so a live
+    /// pid alone proves nothing: every reconciler starts the workload with the record's own path
+    /// among its arguments (`--await-record`), and only a process carrying that is the workload.
+    /// A crashed one lingers as a zombie, since whatever runs as pid 1 reaps its own children and
+    /// nothing else, and a zombie has no arguments left. They are read from `/proc`, which the
+    /// Linux nodes this demo deploys to have — the crate is gated `cfg(unix)` so the rest of the
+    /// workspace still builds and tests elsewhere, not because owning a workload through `/proc`
+    /// is portable. Everywhere else the answer is "unknown", and each caller below says what it
+    /// does with that rather than letting it silently mean "gone": read as "gone", it let
+    /// `stop_workload` skip its `SIGKILL` escalation and return while the old workload still held
+    /// the port.
     fn workload_liveness(&self) -> Option<bool> {
         let Some(pid) = self.workload_pid() else {
             return Some(false);
         };
         #[cfg(target_os = "linux")]
         {
-            // No entry at all is a pid with no process behind it. The comm field is parenthesized
-            // and may itself contain spaces; the process state is the first field after the
-            // closing parenthesis.
-            let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else {
-                return Some(false);
-            };
+            use std::os::unix::ffi::OsStrExt;
+            let record = self.workload_record("workload.pid");
             Some(
-                stat.rsplit_once(") ")
-                    .is_some_and(|(_, rest)| !rest.starts_with('Z')),
+                fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|arguments| {
+                    arguments
+                        .split(|byte| *byte == 0)
+                        .any(|argument| argument == record.as_os_str().as_bytes())
+                }),
             )
         }
         #[cfg(not(target_os = "linux"))]
@@ -605,7 +607,8 @@ impl Deployment {
 
     /// Stop the running workload, whichever release's reconciler started it, and forget it.
     fn stop_workload(&self) -> Result<(), Error> {
-        if let Some(pid) = self.workload_pid() {
+        let recorded = self.workload_pid();
+        if let Some(pid) = recorded.filter(|_| self.workload_liveness() != Some(false)) {
             signal(pid, libc::SIGTERM);
             for _ in 0..5 {
                 if self.workload_liveness() == Some(false) {
@@ -858,6 +861,47 @@ mod tests {
         );
     }
 
+    /// The record outlives a container restart, which gives its pid to another process. Adopting
+    /// that one left the node with no workload for good, and stopping it would kill a stranger.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_recycled_pid_is_not_the_workload() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("provider");
+        fs::create_dir_all(&root).unwrap();
+        let deployment = deployment(root, Operation::Converge, attempt::BOOT);
+        let record = deployment.workload_record("workload.pid");
+        let started = |args: &[&std::ffi::OsStr]| {
+            std::process::Command::new("sh")
+                .args(["-c", "read line", "sh"])
+                .args(args)
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        };
+
+        let mut stranger = started(&[]);
+        fs::write(&record, format!("{}\n", stranger.id())).unwrap();
+        assert_eq!(deployment.workload_liveness(), Some(false));
+        deployment.stop_workload().unwrap();
+        assert!(!record.exists(), "the stale record is forgotten");
+        assert!(
+            stranger.try_wait().unwrap().is_none(),
+            "a process that is not the workload is never signalled"
+        );
+        stranger.kill().unwrap();
+        stranger.wait().unwrap();
+
+        let mut workload = started(&["--await-record".as_ref(), record.as_os_str()]);
+        fs::write(&record, format!("{}\n", workload.id())).unwrap();
+        assert_eq!(deployment.workload_liveness(), Some(true));
+        deployment.stop_workload().unwrap();
+        assert!(
+            !workload.wait().unwrap().success(),
+            "the workload is stopped"
+        );
+    }
+
     fn deployment(root: PathBuf, phase: Operation, attempt: &str) -> Deployment {
         deployment_between(root, phase, attempt, "22.0.0", "1.0.0")
     }
@@ -1050,11 +1094,21 @@ mod tests {
     }
 
     #[test]
-    fn cold_boot_start_does_not_require_an_update_activation() {
+    fn a_start_outside_a_transaction_does_not_require_an_update_activation() {
+        for (attempt, reason) in [
+            (attempt::BOOT, Reason::Install),
+            (attempt::BOOT, Reason::Restart),
+            (attempt::CONVERGE, Reason::Restart),
+        ] {
+            start_outside_a_transaction(attempt, reason);
+        }
+    }
+
+    fn start_outside_a_transaction(attempt: &str, reason: Reason) {
         let scratch = tempfile::tempdir().unwrap();
         let root = scratch.path().to_path_buf();
-        let mut deployment = deployment(root.clone(), Operation::Converge, attempt::BOOT);
-        deployment.reason = Reason::Install;
+        let mut deployment = deployment(root.clone(), Operation::Converge, attempt);
+        deployment.reason = reason;
         fs::create_dir_all(&deployment.live).unwrap();
 
         assert!(!deployment.effects.join("activate.done").exists());
