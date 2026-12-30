@@ -871,13 +871,19 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         let deployment = deployment(root, Operation::Converge, attempt::BOOT);
         let record = deployment.workload_record("workload.pid");
+        // Linux can return from a spawn before the new process's arguments are readable, so each
+        // one says it is running before it is looked at.
         let started = |args: &[&std::ffi::OsStr]| {
-            std::process::Command::new("sh")
-                .args(["-c", "read line", "sh"])
+            let mut child = std::process::Command::new("sh")
+                .args(["-c", "echo; read line", "sh"])
                 .args(args)
                 .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
                 .spawn()
-                .unwrap()
+                .unwrap();
+            let running = child.stdout.as_mut().unwrap();
+            std::io::Read::read_exact(running, &mut [0]).unwrap();
+            child
         };
 
         let mut stranger = started(&[]);
