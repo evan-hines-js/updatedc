@@ -18,6 +18,9 @@ concurrency:
 # validated it. The digest is pinned beside the version because both jobs authenticate the download
 # before executing it.
 env:
+  # Something on GitHub's machines may hold 80 or 443 already.
+  UPDATEC_KIND_HTTP_PORT: "18080"
+  UPDATEC_KIND_HTTPS_PORT: "18443"
   HELM_VERSION: v3.20.2
   HELM_SHA256: 258e830a9e613c8a7a302d6059b4bb3b9758f2f3e1bb8ea0d707ce10a9a72fea
   # Coverage instrumentation uses nightly's `#[coverage(off)]` to remove inline test bodies from

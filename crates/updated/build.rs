@@ -4,7 +4,12 @@ use std::{collections::BTreeMap, env, fs, path::PathBuf};
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    let profile = out.ancestors().nth(3).expect("Cargo profile directory");
+    // Cargo's `build` folder is in the profile's, however it arranges what is below.
+    let profile = out
+        .ancestors()
+        .find(|directory| directory.ends_with("build"))
+        .and_then(|build| build.parent())
+        .expect("Cargo profile directory");
     let mut libraries = BTreeMap::new();
     let metadata: BTreeMap<_, _> = env::vars().collect();
     // aws-lc-rs forwards metadata for the backend it actually selected. Depending on that

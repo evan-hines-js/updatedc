@@ -194,14 +194,19 @@ function Get-ServiceProcessTree() {
     if (-not $ownedService -or $ownedService.ProcessId -eq 0) { return @() }
     $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
     $tree = @()
-    $frontier = @($ownedService.ProcessId)
+    $frontier = @($all | Where-Object { $_.ProcessId -eq $ownedService.ProcessId })
     while ($frontier.Count -gt 0) {
         $tree += $frontier
-        $frontier = @($all |
-            Where-Object { $frontier -contains $_.ParentProcessId -and $tree -notcontains $_.ProcessId } |
-            ForEach-Object { $_.ProcessId })
+        # Windows gives an ended process's id to a new one, and a process keeps the id of a parent
+        # long gone: whatever is older than its parent is no child of it.
+        $frontier = @(foreach ($parent in $frontier) {
+            $all | Where-Object {
+                $_.ParentProcessId -eq $parent.ProcessId -and $_.CreationDate -ge $parent.CreationDate -and
+                    $tree.ProcessId -notcontains $_.ProcessId
+            }
+        })
     }
-    return @($all | Where-Object { $tree -contains $_.ProcessId })
+    return $tree
 }
 
 function Get-TreeProcessDetails() {
