@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15-intel is Intel; macos-14 is a native Apple Silicon runner. Keeping
+        # macos-15-intel is Intel; macos-15 is a native Apple Silicon runner. Keeping
         # both makes the advertised x86-64/aarch64 support part of CI rather than
         # relying only on cross-compilation.
         include:
@@ -57,7 +57,7 @@ jobs:
             release: linux-aarch64
           - os: macos-15-intel
             release: macos-x86_64
-          - os: macos-14
+          - os: macos-15
             release: macos-aarch64
           - os: windows-latest
             release: windows-x86_64
