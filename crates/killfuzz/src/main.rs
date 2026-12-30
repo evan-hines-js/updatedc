@@ -311,7 +311,10 @@ fn run() -> R {
             stack.log_contains("applying update 1.0.0 -> 2.0.0")
         });
         let log = stack.captured_log();
+        // As after every other kill: the hook-managed workload outlives the agent's group, and
+        // whether the broken rollout had already drained it is a race.
         drop(stack);
+        reap(&dir);
         // The next phase rebinds the same port, so the wait for the old listener to disappear is a
         // precondition, not a diagnostic: discarding its result meant the phase could start against
         // a port the previous stack still held and fail for an unrelated reason.
