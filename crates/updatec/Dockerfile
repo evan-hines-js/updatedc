@@ -3,7 +3,7 @@
 # The two stages must share a libc. A binary linked against Debian bookworm's glibc 2.36 does not
 # start on UBI 9 (glibc 2.34) — it fails with a missing GLIBC_2.35/2.36 symbol before `main` — so
 # moving the runtime to UBI without moving the build is not a smaller change, it is a broken image.
-FROM registry.access.redhat.com/ubi9/ubi@sha256:5426a8f45e80a07168a30ea24d84f266094b3756624a5508cc53927e6ee39e09 AS build
+FROM registry.access.redhat.com/ubi9/ubi@sha256:2d21cd0f4df65ece0483d3c4469887d09070077ebef20efb9f3da67016718096 AS build
 
 # `aws-lc-sys` builds its C sources with cmake, and `zstd-sys` and `ring` need a C compiler; perl is
 # used by the crypto build's generators. UBI carries no toolchain by default, unlike the upstream
@@ -44,7 +44,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cp /src/target/release/updatec /tmp/updatec && \
     cp /src/target/release/server /tmp/server
 
-FROM registry.access.redhat.com/ubi9/ubi-minimal@sha256:8eb2830d0936237fc13a1f2f7e45aecf90d69043380ad167fad0343632937f41
+FROM registry.access.redhat.com/ubi9/ubi-minimal@sha256:66d1fdeeb28ccb47a769750494fddba2b23ddbca7dc3958f67ede3ff1d501b3d
 # No package installs. `ubi-minimal` already carries `ca-certificates`, which every outbound HTTPS
 # client this binary builds needs — the alert webhook and the subscription delivery. Its absence is
 # not a per-request failure: the TLS backend loads the platform verifier when the CLIENT is
