@@ -66,10 +66,8 @@ jobs:
       RELEASE_NAME: ${{ matrix.release }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with:
-          toolchain: 1.95.0
-          components: rustfmt, clippy
+      # The one rust-toolchain.toml declares, with its components.
+      - run: rustup toolchain install
       # aws-lc-rs (via the `tough` TUF client) builds its C with CMake on every
       # OS — preinstalled on the runners — plus NASM on Windows MSVC, which is not.
       - if: runner.os == 'Windows'
@@ -236,8 +234,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with: {toolchain: 1.95.0}
+      # The one rust-toolchain.toml declares, with its components.
+      - run: rustup toolchain install
       # aws-lc-rs requires NASM when building for Windows MSVC.
       - uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
@@ -253,8 +251,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with: {toolchain: 1.95.0}
+      # The one rust-toolchain.toml declares, with its components.
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
       - name: Install HAProxy test dependencies
         run: sudo apt-get update && sudo apt-get install -y haproxy
@@ -274,8 +272,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with: {toolchain: 1.95.0}
+      # The one rust-toolchain.toml declares, with its components.
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
       - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
         with: {install_only: true}
@@ -292,8 +290,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        with: {toolchain: 1.95.0}
+      # The one rust-toolchain.toml declares, with its components.
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
       - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
         with: {install_only: true}

@@ -16,7 +16,7 @@ jobs:
       contents: read
       security-events: write
       pull-requests: write
-    uses: evan-hines-js/rust-pipeline/.github/workflows/update-watch.yml@11cbbd0490960ee3d883a19d0f4764cd1a8bf269
+    uses: evan-hines-js/rust-pipeline/.github/workflows/update-watch.yml@16a14088ea442c2b5fea0f2598587376d3e35e07
     secrets:
       AI_API_KEY: ${{ secrets.AI_API_KEY }}
       WATCH_READ_TOKEN: ${{ secrets.WATCH_READ_TOKEN }}
