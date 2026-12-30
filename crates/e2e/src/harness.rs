@@ -20,6 +20,10 @@ pub type R<T = ()> = Result<T, String>;
 /// this only prevents a resource-starved CI runner from turning latency into a flake.
 pub const EVENT_TIMEOUT: u64 = 600;
 
+/// Failure ceiling for one build of a fixture: a cold optimized one outlasts any event on a slow
+/// CI machine, and the scenario has not begun.
+const BUILD_TIMEOUT: u64 = 1800;
+
 /// How long a NEGATIVE readiness expectation must hold. Unlike a positive event, "still not ready"
 /// cannot be proven by one observation — it has to be watched for a while, long enough to cover the
 /// health grace the scenario configured plus a launch.
@@ -231,7 +235,7 @@ impl Ctx {
             .args(["build", "-p", "server"])
             .args(fips_feature)
             .env("CARGO_PROFILE_DEV_DEBUG", "0");
-        run(server)?;
+        build(server)?;
         // Same package, env and features as every versioned agent fixture; only the
         // staged name differs.
         self.build_and_stage(
@@ -263,7 +267,7 @@ impl Ctx {
         if !features.is_empty() {
             cmd.arg("--features").arg(features.join(","));
         }
-        run(cmd)?;
+        build(cmd)?;
         let src = self.target.join(format!("release/{bin_stem}{}", self.exe));
         let dst = self.work.join(format!("build/{dst_stem}{}", self.exe));
         std::fs::copy(&src, &dst).map_err(str_err)?;
@@ -873,6 +877,11 @@ fn spawn_grouped(mut cmd: Command) -> R<foundation::process::ContainedChild> {
 /// Run a command to completion, failing on a non-zero exit.
 pub fn run(cmd: Command) -> R {
     run_before(cmd, Instant::now() + Duration::from_secs(EVENT_TIMEOUT))
+}
+
+/// Run one `cargo build`, as [`run`] does, within its own ceiling.
+fn build(cmd: Command) -> R {
+    run_before(cmd, Instant::now() + Duration::from_secs(BUILD_TIMEOUT))
 }
 
 fn run_before(mut cmd: Command, deadline: Instant) -> R {

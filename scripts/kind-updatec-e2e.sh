@@ -251,12 +251,16 @@ kind create cluster --name "$NAME" --config "$WORK/kind.yaml"
 kubectl apply -f "$ROOT/deploy/charts/updatec/crds/"
 kubectl create namespace updated-system
 
-kubectl -n updated-system create deployment minio --image=minio/minio:RELEASE.2025-04-22T22-12-26Z
-kubectl -n updated-system patch deployment minio --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args","value":["server","/data"]}]'
+# MinIO's own images can no longer be pulled. These are Chainguard's builds; the client's is the
+# one with a shell.
+MINIO_IMAGE=cgr.dev/chainguard/minio@sha256:2136d593beacf4461187035eca949fe49abd589d5079735025c711ca58fee0c8
+MC_IMAGE=cgr.dev/chainguard/minio-client@sha256:dab16713f21e4647a4fd872057f360a4cfa75c07c01e134834fece09090d58bb
+kubectl -n updated-system create deployment minio --image="$MINIO_IMAGE"
+kubectl -n updated-system patch deployment minio --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args","value":["server","/tmp/data"]}]'
 kubectl -n updated-system set env deployment/minio MINIO_ROOT_USER=minio MINIO_ROOT_PASSWORD=minio123
 kubectl -n updated-system expose deployment minio --port=9000
 kubectl -n updated-system rollout status deployment/minio --timeout=${READY_TIMEOUT}s
-kubectl -n updated-system run minio-init --restart=Never --image=minio/mc:RELEASE.2025-04-16T18-13-26Z --command -- sh -c \
+kubectl -n updated-system run minio-init --restart=Never --image="$MC_IMAGE" --env=MC_CONFIG_DIR=/tmp/mc --command -- sh -c \
   "until mc alias set local http://minio:9000 minio minio123; do sleep 1; done; mc mb --ignore-existing local/updates; mc anonymous set download local/updates/releases; mc anonymous set download local/updates/${MANAGED_REPOSITORY_PREFIX}/telemetry"
 # Deliberately one second, and deliberately not a readiness bound: this is a best-effort nudge that
 # lets the pod leave Pending before the Succeeded wait below, which is the one that actually bounds.
@@ -837,7 +841,7 @@ fi
 # file, then hand that file to the machine. The temporary Secret below is only how this Kubernetes
 # test projects the copied file into its pod; updatec never writes or reads enrollment Secrets.
 kubectl -n updated-system run manual-enrollment-export --restart=Never \
-  --image=minio/mc:RELEASE.2025-04-16T18-13-26Z --command -- sh -ec \
+  --image="$MC_IMAGE" --env=MC_CONFIG_DIR=/tmp/mc --command -- sh -ec \
   "mc alias set local http://minio:9000 minio minio123 >/dev/null; mc cat local/updates/${MANAGED_REPOSITORY_PREFIX}/$MANUAL_ENROLLMENT_OBJECT"
 kubectl -n updated-system wait pod/manual-enrollment-export \
   --for=jsonpath='{.status.phase}'=Succeeded --timeout=${READY_TIMEOUT}s
@@ -1929,7 +1933,7 @@ fi
 # finalizer to remove only the owned prefix, the fixed-name admitted-state projection, and the
 # controller's local TUF epoch before Kubernetes releases the CR name.
 kubectl -n updated-system run repository-delete-seed --restart=Never \
-  --image=minio/mc:RELEASE.2025-04-16T18-13-26Z --command -- sh -ec \
+  --image="$MC_IMAGE" --env=MC_CONFIG_DIR=/tmp/mc --command -- sh -ec \
   "mc alias set local http://minio:9000 minio minio123 >/dev/null
 printf owned | mc pipe local/updates/${MANAGED_REPOSITORY_PREFIX}/deletion-owned
 printf sibling | mc pipe local/updates/routing/updated-system/sibling/keep
@@ -1969,7 +1973,7 @@ if ! kubectl -n updated-system exec deployment/updatec-controller -- sh -ec '
 fi
 
 kubectl -n updated-system run repository-delete-check --restart=Never \
-  --image=minio/mc:RELEASE.2025-04-16T18-13-26Z --command -- sh -ec \
+  --image="$MC_IMAGE" --env=MC_CONFIG_DIR=/tmp/mc --command -- sh -ec \
   "mc alias set local http://minio:9000 minio minio123 >/dev/null
 remaining=\$(mc ls --recursive local/updates/${MANAGED_REPOSITORY_PREFIX} 2>/dev/null || true)
 test -z \"\$remaining\" || { echo \"owned prefix survived deletion: \$remaining\" >&2; exit 1; }

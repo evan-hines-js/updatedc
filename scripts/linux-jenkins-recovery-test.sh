@@ -26,17 +26,18 @@ chmod +x "$WORK/bin/setsid"
 export PATH="$WORK/bin:$PATH"
 # A real native process at the runtime path exercises the installer's /proc identity checks.
 # Avoid network installation: this test isolates snapshot and compensation ordering.
+# It is started under the name `sleep`: where coreutils is one program, that name picks what it does.
 cp /bin/sleep "$JENKINS_DATA/jre/bin/java"
 touch "$JENKINS_DATA/jenkins.war"
 printf original >"$JENKINS_DATA/home/value"
 cat >"$WORK/old/bin/app" <<'APP'
 #!/bin/bash
-exec "$JENKINS_DATA/jre/bin/java" 60
+exec -a sleep "$JENKINS_DATA/jre/bin/java" 60
 APP
 cat >"$WORK/new/bin/app" <<'APP'
 #!/bin/bash
 printf migrated >"$JENKINS_DATA/home/value"
-exec "$JENKINS_DATA/jre/bin/java" 60
+exec -a sleep "$JENKINS_DATA/jre/bin/java" 60
 APP
 chmod +x "$WORK/old/bin/app" "$WORK/new/bin/app"
 "$WORK/old/bin/app" &
