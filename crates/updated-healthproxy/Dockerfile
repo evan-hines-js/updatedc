@@ -1,7 +1,7 @@
 # Red Hat UBI, build and runtime both — see `crates/updatec/Dockerfile` for why the two stages
 # cannot be split across distributions: UBI 9 is glibc 2.34, and a bookworm-built binary will not
 # start on it.
-FROM registry.access.redhat.com/ubi9/ubi@sha256:5426a8f45e80a07168a30ea24d84f266094b3756624a5508cc53927e6ee39e09 AS build
+FROM registry.access.redhat.com/ubi9/ubi@sha256:2d21cd0f4df65ece0483d3c4469887d09070077ebef20efb9f3da67016718096 AS build
 
 # `aws-lc-sys` builds its C sources with cmake; `zstd-sys` and `ring` need a C compiler.
 COPY --chmod=0755 scripts/install-ubi-build-dependencies.sh /usr/local/bin/install-ubi-build-dependencies
@@ -19,7 +19,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release -p updated-healthproxy && \
     cp /src/target/release/updated-healthproxy /tmp/updated-healthproxy
 
-FROM registry.access.redhat.com/ubi9/ubi-minimal@sha256:8eb2830d0936237fc13a1f2f7e45aecf90d69043380ad167fad0343632937f41
+FROM registry.access.redhat.com/ubi9/ubi-minimal@sha256:66d1fdeeb28ccb47a769750494fddba2b23ddbca7dc3958f67ede3ff1d501b3d
 # No package installs: `ubi-minimal` already carries the system trust store. The health documents
 # this reconciler reads live on an HTTPS CDN, and the TLS backend loads the platform verifier when
 # the client is CONSTRUCTED — so without it the process fails at startup rather than on a request,
