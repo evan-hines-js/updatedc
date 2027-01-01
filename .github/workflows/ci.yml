@@ -346,6 +346,16 @@ jobs:
           REGISTRY_OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
+          # The registry may answer that it has not what it took a moment ago: ask it again.
+          again() {
+            local wait
+            for wait in 10 30 60; do
+              "$@" && return
+              echo "failed; again in ${wait}s: $*" >&2
+              sleep "$wait"
+            done
+            "$@"
+          }
           owner="$(printf '%s' "$REGISTRY_OWNER" | tr '[:upper:]' '[:lower:]')"
           mkdir -p image-digests
           for component in updatec updated-healthproxy; do
@@ -358,7 +368,7 @@ jobs:
             # artifact this run tested, and carry buildx's content digest to the manifest job as a
             # workflow artifact. That job composes digest references, never re-resolves these tags.
             metadata="$RUNNER_TEMP/$component-image-metadata.json"
-            docker buildx build --file "$dockerfile" --platform "linux/$IMAGE_ARCH" \
+            again docker buildx build --file "$dockerfile" --platform "linux/$IMAGE_ARCH" \
               --tag "$tag" --push --metadata-file "$metadata" .
             digest="$(jq -er '.["containerimage.digest"] | select(test("^sha256:[0-9a-f]{64}$"))' "$metadata")"
             printf '%s\n' "$digest" >"image-digests/$component-$IMAGE_ARCH"
@@ -405,6 +415,16 @@ jobs:
           REGISTRY_OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
+          # The registry may answer that it has not what it took a moment ago: ask it again.
+          again() {
+            local wait
+            for wait in 10 30 60; do
+              "$@" && return
+              echo "failed; again in ${wait}s: $*" >&2
+              sleep "$wait"
+            done
+            "$@"
+          }
           owner="$(printf '%s' "$REGISTRY_OWNER" | tr '[:upper:]' '[:lower:]')"
           for component in updatec updated-healthproxy; do
             repo="ghcr.io/$owner/$component"
@@ -416,9 +436,9 @@ jobs:
                 exit 1
               }
             done
-            docker buildx imagetools create --tag "$repo:$GITHUB_SHA" \
+            again docker buildx imagetools create --tag "$repo:$GITHUB_SHA" \
               "$repo@$amd64" "$repo@$arm64"
-            manifest="$(docker buildx imagetools inspect "$repo:$GITHUB_SHA" --format '{{json .Manifest}}')"
+            manifest="$(again docker buildx imagetools inspect "$repo:$GITHUB_SHA" --format '{{json .Manifest}}')"
             digest="$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<<"$manifest")"
             case "$component" in
               updatec)
